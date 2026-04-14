@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WOD Generator — John</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0c0c14;
+      --surface: #13131f;
+      --card: #1c1c2a;
+      --card2: #242436;
+      --border: #2a2a40;
+      --text: #e4e4f0;
+      --muted: #6060a0;
+      --hyrox: #ff5722;
+      --warn-bg: #1c1200;
+      --warn-border: #ff9800;
+      --warn-text: #ffb300;
+      --danger-bg: #1c0000;
+      --danger-border: #f44336;
+      --danger-text: #ef9a9a;
+      --ok-bg: #001a0e;
+      --ok-border: #4caf50;
+      --ok-text: #a5d6a7;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    /* ── HEADER ── */
+    .header { text-align: center; padding: 28px 0 18px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+    .header h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+    .header h1 span { color: var(--hyrox); }
+    .header p { color: var(--muted); font-size: 13px; margin-top: 5px; }
+    .profile-pills { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+    .pill { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 4px 11px; font-size: 12px; color: var(--muted); }
+    .pill.warn { color: var(--warn-text); border-color: var(--warn-border); background: var(--warn-bg); }
+
+    /* ── OURA BAR ── */
+    .oura-bar { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 16px; margin-bottom: 22px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .oura-bar label { font-size: 13px; color: var(--muted); flex-shrink: 0; }
+    .oura-bar input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--hyrox); cursor: pointer; }
+    .oura-value { font-weight: 800; font-size: 20px; min-width: 34px; text-align: center; }
+    .oura-status { font-size: 12px; padding: 4px 11px; border-radius: 10px; font-weight: 600; }
+    .oura-status.good { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .oura-status.medium { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .oura-status.bad { background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border); }
+
+    /* ── STEP LABEL ── */
+    .step-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 700; margin-bottom: 11px; }
+
+    /* ── CATEGORY GRID ── */
+    .categories { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 22px; }
+    @media (max-width: 480px) { .categories { grid-template-columns: repeat(2, 1fr); } }
+    .cat-card { background: var(--card); border: 2px solid var(--border); border-radius: 14px; padding: 16px 10px 13px; text-align: center; cursor: pointer; transition: all 0.18s; user-select: none; }
+    .cat-card:hover { background: var(--card2); transform: translateY(-2px); }
+    .cat-card.selected { border-color: var(--cat-color, var(--hyrox)); background: var(--card2); }
+    .cat-card .ci { font-size: 26px; margin-bottom: 7px; }
+    .cat-card .cn { font-size: 13px; font-weight: 700; }
+    .cat-card .cs { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .cat-card .cgym { font-size: 10px; color: var(--warn-text); margin-top: 4px; }
+
+    /* ── OPTION BUTTONS ── */
+    .options-row { display: flex; gap: 9px; margin-bottom: 22px; flex-wrap: wrap; }
+    .option-btn { background: var(--card); border: 2px solid var(--border); border-radius: 12px; padding: 11px 14px; cursor: pointer; font-size: 14px; color: var(--text); transition: all 0.18s; user-select: none; flex: 1; text-align: center; min-width: 70px; }
+    .option-btn:hover { background: var(--card2); }
+    .option-btn.selected { border-color: var(--hyrox); color: var(--hyrox); background: var(--card2); }
+    .option-btn .oi { font-size: 17px; display: block; margin-bottom: 4px; }
+    .option-btn .ol { font-weight: 700; display: block; }
+    .option-btn .os { font-size: 11px; color: var(--muted); display: block; margin-top: 2px; }
+
+    /* ── GENERATE BUTTON ── */
+    .gen-btn { width: 100%; padding: 16px; border-radius: 14px; border: none; background: linear-gradient(135deg, #ff5722, #ff8c00); color: white; font-size: 17px; font-weight: 800; cursor: pointer; transition: all 0.2s; margin-bottom: 28px; opacity: 0.35; pointer-events: none; }
+    .gen-btn.active { opacity: 1; pointer-events: all; }
+    .gen-btn.active:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(255,87,34,0.4); }
+
+    /* ── WOD CONTAINER ── */
+    .wod-wrap { display: none; }
+    .wod-wrap.show { display: block; }
+
+    /* ── WOD HEADER CARD ── */
+    .wod-head { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 10px; }
+    .wod-name { font-size: 22px; font-weight: 800; }
+    .wod-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+    .diff-dots { display: flex; gap: 5px; margin-top: 10px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+    .dot.on { background: var(--hyrox); }
+    .wod-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .mtag { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: 5px 11px; font-size: 12px; color: var(--muted); }
+    .mtag strong { color: var(--text); }
+
+    /* ── ALERTS ── */
+    .tendon-alert { border-radius: 12px; padding: 12px 15px; margin-bottom: 10px; font-size: 13px; border: 1px solid; }
+    .tendon-alert.low { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .tendon-alert.medium { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .tendon-alert.high { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+    .alert-title { font-weight: 800; margin-bottom: 3px; }
+    .oura-adj { background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; font-size: 13px; color: var(--warn-text); }
+
+    /* ── SECTIONS ── */
+    .section { background: var(--card); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 10px; overflow: hidden; }
+    .sec-head { padding: 13px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+    .sec-icon { font-size: 17px; }
+    .sec-title { font-weight: 700; font-size: 14px; flex: 1; }
+    .sec-dur { font-size: 12px; color: var(--muted); }
+    .block-head { background: var(--card2); padding: 9px 18px; font-size: 12px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.5px; }
+    .rest-note { padding: 7px 18px 0; font-size: 12px; color: var(--muted); }
+    .ex-list { padding: 4px 0; }
+    .ex-item { padding: 10px 18px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start; }
+    .ex-item:last-child { border-bottom: none; }
+    .ex-body { flex: 1; }
+    .ex-name { font-size: 14px; font-weight: 600; }
+    .ex-detail { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .ex-note { font-size: 12px; color: var(--warn-text); margin-top: 3px; }
+    .ex-badge { background: var(--card2); border: 1px solid var(--border); border-radius: 7px; padding: 3px 9px; font-size: 12px; white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
+
+    /* ── TARGETS ── */
+    .targets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 14px; }
+    .tgt { background: var(--card2); border-radius: 10px; padding: 12px; text-align: center; }
+    .tgt-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .tgt-val { font-size: 16px; font-weight: 800; margin-top: 5px; }
+    .tgt-val.fc { color: #ef5350; }
+    .tgt-val.rpe { color: #ff9800; }
+    .tgt-val.dur { color: #42a5f5; }
+    .tgt-val.zone { color: #66bb6a; }
+    .coach-note { padding: 13px 18px; font-size: 13px; line-height: 1.65; color: #9898bc; border-top: 1px solid var(--border); }
+    .coach-note strong { color: var(--text); }
+
+    /* ── ACTION ROW ── */
+    .action-row { display: flex; gap: 10px; margin-top: 18px; margin-bottom: 36px; }
+    .btn-sec { flex: 1; padding: 13px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.18s; }
+    .btn-sec:hover { background: var(--card2); }
+    .btn-pri { flex: 2; padding: 13px; background: linear-gradient(135deg, #ff5722, #ff8c00); border: none; border-radius: 12px; color: white; font-size: 14px; font-weight: 800; cursor: pointer; transition: all 0.18s; }
+    .btn-pri:hover { transform: translateY(-1px); box-shadow: 0 5px 18px rgba(255,87,34,0.4); }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <h1>WOD Generator <span>⚡</span></h1>
+  <p>Toronto · John · 34 ans · 77 kg · Athlète hybride</p>
+  <div class="profile-pills">
+    <span class="pill">Hyrox 1h13</span>
+    <span class="pill">Marathon 3h29</span>
+    <span class="pill">Squat 115 kg</span>
+    <span class="pill">SDT 140 kg</span>
+    <span class="pill warn">⚠️ Tendon Achille droit actif</span>
+  </div>
+</div>
+
+<!-- OURA -->
+<div class="oura-bar">
+  <label>🔵 Score Oura</label>
+  <input type="range" id="ouraRange" min="40" max="100" value="70" oninput="updateOura(this.value)">
+  <span class="oura-value" id="ouraVal">70</span>
+  <span class="oura-status medium" id="ouraStatus">⚠️ Volume −15%</span>
+</div>
+
+<!-- STEP 1 -->
+<div class="step-label">1 · Choisis ton objectif</div>
+<div class="categories" id="catGrid"></div>
+
+<!-- STEP 2 -->
+<div class="step-label">2 · Lieu d'entraînement</div>
+<div class="options-row">
+  <div class="option-btn" id="loc-condo" onclick="selectLoc('condo')">
+    <span class="oi">🏠</span>
+    <span class="ol">Condo</span>
+    <span class="os">Tapis · Bike · Rameur · Halt.</span>
+  </div>
+  <div class="option-btn" id="loc-gym" onclick="selectLoc('gym')">
+    <span class="oi">🏋️</span>
+    <span class="ol">Salle complète</span>
+    <span class="os">Barres · Racks · Sled</span>
+  </div>
+</div>
+
+<!-- STEP 3 -->
+<div class="step-label">3 · Temps disponible</div>
+<div class="options-row">
+  <div class="option-btn" id="dur-45" onclick="selectDur(45)"><span class="oi">⚡</span><span class="ol">45 min</span></div>
+  <div class="option-btn" id="dur-60" onclick="selectDur(60)"><span class="oi">🔥</span><span class="ol">60 min</span></div>
+  <div class="option-btn" id="dur-75" onclick="selectDur(75)"><span class="oi">💪</span><span class="ol">75 min</span></div>
+  <div class="option-btn" id="dur-90" onclick="selectDur(90)"><span class="oi">🏆</span><span class="ol">90+ min</span></div>
+</div>
+
+<!-- GENERATE -->
+<button class="gen-btn" id="genBtn" onclick="generate()">⚡ Générer mon WOD</button>
+
+<!-- WOD DISPLAY -->
+<div class="wod-wrap" id="wodWrap"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+const S = { cat: null, loc: null, dur: null, oura: 70, lastId: null };
+
+// ═══════════════════════════════════════════════
+// CATEGORIES
+// ═══════════════════════════════════════════════
+const CATS = [
+  { id:'hyrox',      name:'HYROX',        sub:'Sled + stations',    icon:'🏋️', color:'#ff5722', gymOnly:false },
+  { id:'running',    name:'Running',       sub:'Course à pied',      icon:'🏃', color:'#2196f3', gymOnly:false },
+  { id:'force-full', name:'Force Full',    sub:'Full body / Barres',  icon:'🔩', color:'#f44336', gymOnly:true  },
+  { id:'force-haut', name:'Force Haut',    sub:'Poussée & tirage',   icon:'💪', color:'#e91e63', gymOnly:false },
+  { id:'force-bas',  name:'Force Bas',     sub:'Jambes & fessiers',  icon:'🦵', color:'#ff9800', gymOnly:false },
+  { id:'cardio',     name:'Cardio HIIT',   sub:'Bike · Rower · Ski', icon:'🔥', color:'#00bcd4', gymOnly:false },
+  { id:'dos',        name:'Dos',           sub:'Tirage & rowing',    icon:'🦾', color:'#9c27b0', gymOnly:false },
+  { id:'recovery',   name:'Récupération',  sub:'Mobilité & légèreté',icon:'🌿', color:'#4caf50', gymOnly:false },
+  { id:'swim',       name:'Natation',      sub:'Ironman prep',       icon:'🌊', color:'#03a9f4', gymOnly:false },
+];
+
+// ═══════════════════════════════════════════════
+// WOD DATABASE
+// ═══════════════════════════════════════════════
+const DB = {
+
+'hyrox': [
+  {
+    id:'h1', name:'Sled Destroyer', sub:'Sled push/pull + running intervals',
+    loc:['gym'], tendon:'medium', diff:4,
+    warmup:{ dur:'12 min', exs:[
+      {n:'Footing léger',         d:'5 min @ 6:00/km, FC <130',          note:null},
+      {n:'Mobilisation hanches + mollets', d:'3 min dynamique',          note:'⚠️ Doux sur tendon Achille droit'},
+      {n:'Pont fessier',          d:'2×15 reps activation',              note:null},
+      {n:'Rotations épaules',     d:'2×20 bras en croix',                note:null},
+    ]},
+    blocks:[
+      { lbl:'BLOC 1 — Sled Focus · 4 rounds', rest:'90 sec entre rounds', exs:[
+        {n:'Sled Push', d:'20m charge modérée (50–70% BW)', b:'20m', note:'Dos droit, poussée fessiers + mollets'},
+        {n:'Sled Pull', d:'20m retour à la corde', b:'20m', note:'Appui sur les lats, tirage alterné'},
+        {n:'Run @ allure Hyrox', d:'400m (~5:00/km)', b:'400m', note:'⚠️ Surveiller tendon Achille droit'},
+      ]},
+      { lbl:'BLOC 2 — Finisher · 3 rounds', rest:'60 sec', exs:[
+        {n:'Burpee Broad Jump', d:'6 reps', b:'×6', note:null},
+        {n:'Kettlebell Swing',  d:'15 reps @ 24 kg', b:'×15', note:null},
+        {n:'Step-up haut',      d:'10 reps/côté avec haltères 16 kg', b:'×10', note:'⚠️ Pas de réception en saut'},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Marche 3 min', d:'FC < 120', note:null},
+      {n:'Étirement mollet debout mur', d:'90 sec/côté', note:'⚠️ Achille droit : passif, sans forcer'},
+      {n:'Hip flexor stretch', d:'60 sec/côté', note:null},
+    ]},
+    tgts:{fc:'145–162 bpm', zone:'Zone 3–4', rpe:'7–8/10', dur:'55–65 min'},
+    note:'<strong>Focus prioritaire :</strong> le Sled est ton point faible HYROX. Poussée depuis les fessiers (hanches basses, talon au sol), pas depuis les épaules. Sur le run entre blocs, maintiens allure contrôlée même fatigué — c\'est ça qui simule la compétition.'
+  },
+  {
+    id:'h2', name:'Hyrox Simulation', sub:'Circuit 8 stations format course',
+    loc:['gym'], tendon:'high', diff:5,
+    warmup:{ dur:'15 min', exs:[
+      {n:'Footing progressif',  d:'8 min 6:00→5:30/km, FC montante', note:'⚠️ Échauffement long — séance à impact élevé'},
+      {n:'Leg swings + hip circles', d:'2 min', note:null},
+      {n:'Squat BW profond',    d:'3×10', note:null},
+      {n:'Push-up + rotation',  d:'2×10', note:null},
+    ]},
+    blocks:[
+      { lbl:'CIRCUIT HYROX — 1 passage complet', rest:'Minimal entre stations', exs:[
+        {n:'Run',              d:'1 km @ allure Hyrox (4:50–5:10/km)', b:'1 km',  note:'⚠️ Tendon — surveiller'},
+        {n:'SkiErg / Rameur',  d:'1 min effort 90%', b:'1 min', note:null},
+        {n:'Run',              d:'500m', b:'500m', note:null},
+        {n:'Sled Push',        d:'40m charge légère → technique parfaite', b:'40m', note:'🎯 TON POINT FAIBLE — 100% focus'},
+        {n:'Run',              d:'500m', b:'500m', note:null},
+        {n:'Sled Pull corde',  d:'40m', b:'40m', note:null},
+        {n:'Run',              d:'500m', b:'500m', note:null},
+        {n:'Burpee Broad Jump', d:'30 reps rythme constant', b:'×30', note:'⚠️ Impact — ne pas sprinter'},
+        {n:'Run',              d:'500m', b:'500m', note:null},
+        {n:'Rowing ergomètre', d:'500m effort 90%', b:'500m', note:null},
+        {n:'Run',              d:'500m', b:'500m', note:null},
+        {n:'Farmer Carry',     d:'50m × 2 @ 2×23 kg', b:'50m', note:null},
+        {n:'Run',              d:'500m', b:'500m', note:null},
+        {n:'Wall Ball',        d:'50 reps @ 6 kg (cible 3m)', b:'×50', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'10 min', exs:[
+      {n:'Marche lente 5 min', d:'FC descente', note:null},
+      {n:'Étirements MI complets', d:'5 min', note:'⚠️ Achille : étirement passif uniquement — pas de forçage'},
+    ]},
+    tgts:{fc:'150–165 bpm', zone:'Zone 3–4+', rpe:'8–9/10', dur:'65–80 min'},
+    note:'<strong>⚠️ Ne pas faire cette séance si Oura <70.</strong> Post-séance : glace 10 min sur tendon Achille droit si sensations. Sur le Sled Push et Pull, la technique prime sur la vitesse — c\'est là que tu peux gagner le plus de temps à l\'entraînement.'
+  },
+  {
+    id:'h3', name:'Running Force', sub:'EMOM running + force fonctionnelle',
+    loc:['gym','condo'], tendon:'medium', diff:3,
+    warmup:{ dur:'10 min', exs:[
+      {n:'Assault Bike ou Tapis', d:'5 min @ intensité légère', note:null},
+      {n:'Activation mollets + hanches', d:'3 min dynamique', note:'⚠️ Tendon — Achille droit'},
+      {n:'Squat BW', d:'2×10', note:null},
+    ]},
+    blocks:[
+      { lbl:'EMOM 24 min — Alterner A / B / C (8 cycles)', rest:'Intégré dans la minute', exs:[
+        {n:'Min A : Run 300m', d:'Tapis 10–11 km/h ou outdoor', b:'A', note:'⚠️ Surveiller tendon en fatigue'},
+        {n:'Min B : Thruster haltères', d:'10 reps × 2×16 kg (squat + press)', b:'B', note:null},
+        {n:'Min C : Rowing / SkiErg', d:'15 coups puissants', b:'C', note:null},
+      ]},
+      { lbl:'FINISHER — 2 rounds · repos 2 min', rest:'2 min', exs:[
+        {n:'Farmer Carry', d:'2×20m aller-retour @ 2×23 kg', b:'40m', note:null},
+        {n:'Pull-up', d:'8 reps', b:'×8', note:null},
+        {n:'Step-up lestés', d:'10/côté @ haltères 16 kg', b:'×10', note:'⚠️ Pas de saut'},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Footing très léger', d:'3 min', note:null},
+      {n:'Étirements mollets + hanches', d:'5 min', note:'⚠️ Achille droit : mur, 45 sec/côté passif'},
+    ]},
+    tgts:{fc:'140–158 bpm', zone:'Zone 3', rpe:'6–7/10', dur:'45–55 min'},
+    note:'WOD polyvalent et efficace. L\'EMOM force à maintenir le rythme course même avec les jambes chargées — simulation directe de la fatigue Hyrox en fin de course.'
+  },
+],
+
+'running': [
+  {
+    id:'r1', name:'Zone 2 Long', sub:'Endurance fondamentale — base aérobie',
+    loc:['gym','condo'], tendon:'medium', diff:2,
+    warmup:{ dur:'5 min', exs:[
+      {n:'Marche active', d:'2 min', note:null},
+      {n:'Accélération progressive vers allure cible', d:'3 min', note:'⚠️ Montée en température progressive — tendon'},
+    ]},
+    blocks:[
+      { lbl:'COURSE ZONE 2 — Continue', rest:null, exs:[
+        {n:'Course à pied', d:'35–55 min @ 5:20–5:45/km · FC 120–135 bpm', b:'35–55 min', note:'⚠️ Si tendon droit sensible → limiter à 30 min, stop si douleur >3/10'},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Marche 4 min', d:'FC < 110', note:null},
+      {n:'Étirements statiques', d:'Mollets · ischios · hip flexors 4 min', note:'⚠️ Achille droit : mur, 45 sec max, sans forcer'},
+    ]},
+    tgts:{fc:'120–135 bpm', zone:'Zone 2', rpe:'4–5/10', dur:'40–65 min'},
+    note:'Zone 2 = fondation marathon 3h10 + Ironman. Conversation possible = bonne intensité. Si FC dépasse 140 → ralentis. <strong>Règle absolue : +10% volume max par semaine.</strong>'
+  },
+  {
+    id:'r2', name:'Intervals 400m', sub:'VMA — amélioration VO2max / 10km sub-40',
+    loc:['gym','condo'], tendon:'high', diff:4,
+    warmup:{ dur:'15 min', exs:[
+      {n:'Footing léger', d:'10 min @ 6:00/km, FC <130', note:null},
+      {n:'Accélérations progressives', d:'3×100m (60%→80%→90%)', note:'⚠️ Échauffement complet avant intervals'},
+      {n:'Mobilisation chevilles + mollets', d:'2 min', note:'⚠️ Impératif avant séance VMA'},
+    ]},
+    blocks:[
+      { lbl:'6 × 400m @ VMA', rest:'90 sec marche active entre reps', exs:[
+        {n:'400m @ 95% VMA', d:'Allure cible : ~2:25–2:30/400m (6:05–6:15/km)', b:'×6', note:'⚠️ Surveiller tendon droit à chaque répétition — stop si douleur >3/10'},
+      ]},
+      { lbl:'RETOUR AU CALME', rest:null, exs:[
+        {n:'Footing léger', d:'10 min @ 6:15/km, FC descendant', b:'10 min', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'10 min', exs:[
+      {n:'Marche 3 min', d:null, note:null},
+      {n:'Étirements complets membres inférieurs', d:'7 min', note:'⚠️ Achille droit : passif uniquement, 45 sec'},
+    ]},
+    tgts:{fc:'155–168 bpm', zone:'Zone 4–5', rpe:'8–9/10', dur:'50–60 min'},
+    note:'<strong>⚠️ Séance à risque tendineux élevé.</strong> Ne pas faire si Achille sensible dans les 48h. Si douleur dès le 1er interval → arrêt immédiat. 6 répétitions propres > 8 bâclées.'
+  },
+  {
+    id:'r3', name:'Tempo Run', sub:'Seuil anaérobie — prépa 10km sub-40',
+    loc:['gym','condo'], tendon:'medium', diff:3,
+    warmup:{ dur:'12 min', exs:[
+      {n:'Footing progressif', d:'8 min 6:30→5:50/km', note:null},
+      {n:'Strides ×4', d:'4×80m @ allure 10km', note:'⚠️ Montée progressive, pas de sprint'},
+    ]},
+    blocks:[
+      { lbl:'TEMPO — 20–25 min @ allure seuil', rest:null, exs:[
+        {n:'Course continue', d:'4:45–5:00/km · FC 152–162 bpm', b:'20–25 min', note:'⚠️ Réduire à 15 min si douleur tendon — qualité > quantité'},
+      ]},
+    ],
+    cooldown:{ dur:'10 min', exs:[
+      {n:'Footing retour calme', d:'7 min @ 6:30/km', note:null},
+      {n:'Étirements statiques MI', d:'3 min', note:'⚠️ Achille léger'},
+    ]},
+    tgts:{fc:'152–162 bpm', zone:'Zone 3–4', rpe:'6–7/10', dur:'42–50 min'},
+    note:'Séance clé 10km sub-40. ~4:50/km sur 20 min = progression directe vers ton objectif. Respiration contrôlée, ni trop facile (zone 2) ni trop dur (zone 5).'
+  },
+  {
+    id:'r4', name:'Fartlek', sub:'Jeu de vitesse — variété, plaisir, sans pression',
+    loc:['gym','condo'], tendon:'medium', diff:3,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Footing progressif', d:'8 min continu', note:null},
+    ]},
+    blocks:[
+      { lbl:'FARTLEK — 25 min libre', rest:null, exs:[
+        {n:'Alternance libre', d:'~1 min fort (RPE 7) / 2 min facile (RPE 4)', b:'25 min', note:'⚠️ Phases rapides : surveiller tendon'},
+        {n:'Idées de variation', d:'Accélération sur lampadaires, descentes, virages, sur musique', b:'Libre', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'7 min', exs:[
+      {n:'Retour au calme footing', d:'5 min très léger', note:null},
+      {n:'Étirements', d:'2 min ciblés', note:'⚠️ Achille doux'},
+    ]},
+    tgts:{fc:'130–158 bpm', zone:'Z2–Z4 variable', rpe:'4–7/10', dur:'40–45 min'},
+    note:'Le fartlek c\'est du plaisir. Pas de montre stricte, pas d\'objectif rigide — écoute ton corps. Idéal quand la motivation est basse mais que tu veux quand même sortir. Toronto est parfaite pour ça.'
+  },
+],
+
+'force-full': [
+  {
+    id:'ff1', name:'Big 3', sub:'Squat · Bench · Deadlift — force maximale',
+    loc:['gym'], tendon:'low', diff:4,
+    warmup:{ dur:'12 min', exs:[
+      {n:'Vélo ou Rameur', d:'5 min intensité légère', note:null},
+      {n:'Mobilité hanche + thorax', d:'4 min', note:null},
+      {n:'Activation séries', d:'Squat bar×15, DL bar×10', note:null},
+    ]},
+    blocks:[
+      { lbl:'BACK SQUAT — Force', rest:'3 min entre séries', exs:[
+        {n:'Back Squat', d:'4×4 @ ~87–90% 1RM (100–103 kg)', b:'4×4', note:'Contrôle la descente — ne pas sur-solliciter cheville/mollet'},
+      ]},
+      { lbl:'BENCH PRESS', rest:'2 min 30', exs:[
+        {n:'Développé couché', d:'4×4 @ ~87% (78 kg)', b:'4×4', note:null},
+      ]},
+      { lbl:'DEADLIFT', rest:'3 min', exs:[
+        {n:'Soulevé de terre conventionnel', d:'3×3 @ ~87% (122 kg)', b:'3×3', note:null},
+      ]},
+      { lbl:'ACCESSOIRES — 2 rounds · repos 90 sec', rest:'90 sec', exs:[
+        {n:'Romanian Deadlift', d:'8 reps @ 70 kg', b:'×8', note:null},
+        {n:'Pull-up', d:'8 reps', b:'×8', note:null},
+        {n:'Planche', d:'45 sec', b:'45s', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'6 min', exs:[
+      {n:'Mobilité hanches', d:'6 min', note:null},
+    ]},
+    tgts:{fc:'< 140 bpm', zone:'Force Z1–2', rpe:'8/10 séries lourdes', dur:'65–75 min'},
+    note:'<strong>⚠️ Tendon favorable</strong> — pas d\'impact. Sur les squats lourds, contrôle la descente pour éviter sur-sollicitation mollet/Achille en fond de squat. Squat PR 115 kg → 87–90% = progression solide.'
+  },
+  {
+    id:'ff2', name:'Full Body Hybride', sub:'Force + cardio — prépa Hyrox',
+    loc:['gym'], tendon:'low', diff:3,
+    warmup:{ dur:'10 min', exs:[
+      {n:'Rameur', d:'5 min @ 24 coups/min', note:null},
+      {n:'Activation corps entier', d:'Squat×10, Push-up×10, Hollow hold 20s', note:null},
+    ]},
+    blocks:[
+      { lbl:'COMPLEXE FORCE — 5 rounds · repos 2 min', rest:'2 min', exs:[
+        {n:'Back Squat', d:'5 reps @ 80% (92 kg)', b:'×5', note:null},
+        {n:'Développé couché', d:'5 reps @ 80% (72 kg)', b:'×5', note:null},
+        {n:'Tractions lestées', d:'5 reps', b:'×5', note:null},
+        {n:'Assault Bike sprint', d:'15 sec effort max', b:'15s', note:null},
+      ]},
+      { lbl:'ACCESSOIRES — 3 rounds · repos 90 sec', rest:'90 sec', exs:[
+        {n:'Reverse Lunge haltères', d:'10/côté @ 2×16 kg', b:'×10', note:'⚠️ Fentes arrière — moins de pression Achille'},
+        {n:'Face Pull câble', d:'15 reps', b:'×15', note:null},
+        {n:'Ab Wheel', d:'10 reps', b:'×10', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'7 min', exs:[
+      {n:'Étirements corps entier', d:'7 min', note:null},
+    ]},
+    tgts:{fc:'120–150 bpm', zone:'Z2–Z3', rpe:'7/10', dur:'55–65 min'},
+    note:'Session polyvalente — force + cardio sans running. Parfaite quand le tendon est légèrement sensible mais que tu veux quand même un effort sérieux.'
+  },
+],
+
+'force-haut': [
+  {
+    id:'fh1', name:'Push & Pull', sub:'Poitrine · Épaules · Tirage',
+    loc:['gym','condo'], tendon:'low', diff:3,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Band pull-apart', d:'3×20', note:null},
+      {n:'Rotation coiffe', d:'2×15/bras', note:null},
+      {n:'Push-up progressif', d:'3×8 montée en intensité', note:null},
+    ]},
+    blocks:[
+      { lbl:'PUSH — 4 séries · repos 2 min', rest:'2 min', exs:[
+        {n:'Développé couché (ou haltères condo)', d:'4×6 @ ~82% (74 kg) ou 2×22 kg halt.', b:'4×6', note:null},
+        {n:'Dips ou Push-up lestés', d:'3×10–12', b:'3×10', note:null},
+      ]},
+      { lbl:'PULL — 4 séries · repos 2 min', rest:'2 min', exs:[
+        {n:'Pull-up', d:'4×6 (lestés si trop facile)', b:'4×6', note:null},
+        {n:'Tirage câble poitrine', d:'3×12 @ charge modérée', b:'3×12', note:null},
+      ]},
+      { lbl:'ÉPAULES & FINISHER — 3 rounds · repos 60 sec', rest:'60 sec', exs:[
+        {n:'Presse épaules haltères', d:'10 reps @ 2×20 kg', b:'×10', note:null},
+        {n:'Élévations latérales', d:'15 reps @ 2×10 kg', b:'×15', note:null},
+        {n:'Face Pull câble', d:'15 reps', b:'×15', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'5 min', exs:[
+      {n:'Pec stretch mur', d:'60 sec/côté', note:null},
+      {n:'Mobilité thoracique', d:'3 min', note:null},
+    ]},
+    tgts:{fc:'< 135 bpm', zone:'Force Z1–2', rpe:'7–8/10', dur:'50–60 min'},
+    note:'Ratio push/pull équilibré — protège les épaules sur le long terme. Bénéfice direct sur le Hyrox (rowing station) et la natation Ironman.'
+  },
+  {
+    id:'fh2', name:'Chest & Shoulders', sub:'Bench · Incliné · OHP',
+    loc:['gym'], tendon:'low', diff:3,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Rotation épaule', d:'3×20 chaque sens', note:null},
+      {n:'Câble fly léger activation', d:'3×15', note:null},
+    ]},
+    blocks:[
+      { lbl:'BENCH PRESS — Force · repos 2 min 30', rest:'2 min 30', exs:[
+        {n:'Développé couché', d:'5×5 @ 80% (72 kg)', b:'5×5', note:null},
+      ]},
+      { lbl:'INCLINÉ + OHP — 3 rounds · repos 90 sec', rest:'90 sec', exs:[
+        {n:'Incliné haltères', d:'10 reps @ 2×22 kg', b:'×10', note:null},
+        {n:'OHP debout barre', d:'8 reps @ 50 kg', b:'×8', note:null},
+        {n:'Arnold Press', d:'12 reps @ 2×16 kg', b:'×12', note:null},
+      ]},
+      { lbl:'FINISHER — 2 rounds · repos 60 sec', rest:'60 sec', exs:[
+        {n:'Push-up', d:'20 reps', b:'×20', note:null},
+        {n:'Élévations latérales', d:'15 reps @ 2×10 kg', b:'×15', note:null},
+        {n:'Pull-up prise large', d:'8 reps', b:'×8', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'5 min', exs:[
+      {n:'Pec stretch + mobilité thoracique', d:'5 min', note:null},
+    ]},
+    tgts:{fc:'< 135 bpm', zone:'Force', rpe:'7–8/10', dur:'55–65 min'},
+    note:'Bench PR 90 kg → séries à 80% = progression force sans trop fatiguer le système nerveux. Ajouter du volume sur les auxiliaires.'
+  },
+  {
+    id:'fh3', name:'Condo Upper', sub:'Force haut sans barre — haltères & tractions',
+    loc:['condo'], tendon:'low', diff:2,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Assault Bike', d:'5 min @ intensité légère', note:null},
+      {n:'Activation épaules poulies légères', d:'3 min', note:null},
+    ]},
+    blocks:[
+      { lbl:'SUPER-SETS × 4 rounds — repos 60 sec', rest:'60 sec', exs:[
+        {n:'Pull-up', d:'8 reps (lester si trop facile)', b:'×8', note:null},
+        {n:'Push-up lestés sac à dos', d:'15 reps', b:'×15', note:null},
+      ]},
+      { lbl:'CIRCUIT ÉPAULES — 3 rounds · repos 45 sec', rest:'45 sec', exs:[
+        {n:'Presse haltères debout', d:'12 reps @ 2×22 kg', b:'×12', note:null},
+        {n:'Rowing haltère unilatéral', d:'12 reps @ 23 kg/bras', b:'×12', note:null},
+        {n:'Curl biceps', d:'15 reps @ 2×16 kg', b:'×15', note:null},
+        {n:'Triceps poulie câble', d:'15 reps', b:'×15', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'5 min', exs:[
+      {n:'Étirements épaules + biceps', d:'5 min', note:null},
+    ]},
+    tgts:{fc:'< 130 bpm', zone:'Force Z1–2', rpe:'6–7/10', dur:'40–50 min'},
+    note:'Session efficace sans barre. Avec haltères 23 kg max, l\'intensité vient du volume et de la réduction des temps de repos. Parfait pour le matin avant le boulot.'
+  },
+],
+
+'force-bas': [
+  {
+    id:'fb1', name:'Squat Day', sub:'Back squat lourd + accessoires jambes',
+    loc:['gym'], tendon:'low', diff:4,
+    warmup:{ dur:'12 min', exs:[
+      {n:'Rameur', d:'5 min @ 22 spm', note:null},
+      {n:'Mobilité hanche profonde', d:'3 min squat ouverture, butterfly', note:'⚠️ Doux sur cheville — tendon'},
+      {n:'Activation séries', d:'Bar×15, 60kg×8, 85kg×4', note:null},
+    ]},
+    blocks:[
+      { lbl:'BACK SQUAT — Force · repos 3 min', rest:'3 min', exs:[
+        {n:'Back Squat', d:'5×3 @ 90% (103 kg)', b:'5×3', note:'Contrôle descente — talon au sol, profondeur parallèle minimum'},
+      ]},
+      { lbl:'VOLUME JAMBES — 3 rounds · repos 90 sec', rest:'90 sec', exs:[
+        {n:'Bulgarian Split Squat', d:'8/côté @ 2×20 kg', b:'×8', note:'⚠️ Fente longue, pas de rebond en bas'},
+        {n:'Leg Press', d:'12 reps charge modérée', b:'×12', note:null},
+        {n:'Hip Thrust barre', d:'12 reps @ 80 kg', b:'×12', note:null},
+      ]},
+      { lbl:'CORE — 2 rounds · repos 60 sec', rest:'60 sec', exs:[
+        {n:'Planche', d:'60 sec', b:'60s', note:null},
+        {n:'Side planche', d:'40 sec/côté', b:'40s', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Hip flexor stretch', d:'90 sec/côté', note:null},
+      {n:'Étirement ischios', d:'60 sec/côté', note:null},
+      {n:'Étirement mollet', d:'45 sec/côté', note:'⚠️ Achille droit : léger, pas de forçage'},
+    ]},
+    tgts:{fc:'< 145 bpm', zone:'Force Z1–2', rpe:'8/10 séries lourdes', dur:'60–70 min'},
+    note:'Squat PR 115 kg → 90% = 103 kg pour la force. Si cheville limitée en fond de squat, talonnette acceptable temporairement. Profondeur > charge.'
+  },
+  {
+    id:'fb2', name:'Deadlift Day', sub:'SDT lourd + chaîne postérieure complète',
+    loc:['gym'], tendon:'low', diff:4,
+    warmup:{ dur:'12 min', exs:[
+      {n:'Vélo léger', d:'5 min', note:null},
+      {n:'Cat-cow + bird-dog activation dos', d:'3 min', note:null},
+      {n:'Séries DL', d:'bar×10, 80kg×5, 110kg×3', note:null},
+    ]},
+    blocks:[
+      { lbl:'DEADLIFT — Force · repos 3 min', rest:'3 min', exs:[
+        {n:'SDT conventionnel', d:'4×4 @ ~87% (122 kg)', b:'4×4', note:null},
+      ]},
+      { lbl:'CHAÎNE POSTÉRIEURE — 3 rounds · repos 2 min', rest:'2 min', exs:[
+        {n:'Romanian Deadlift', d:'8 reps @ 90 kg', b:'×8', note:'Descente contrôlée — pas de rebond'},
+        {n:'Good Morning', d:'10 reps @ 50 kg', b:'×10', note:null},
+        {n:'Pull-up prise neutre', d:'8 reps', b:'×8', note:null},
+      ]},
+      { lbl:'FESSIERS & CORE — 2 rounds', rest:'90 sec', exs:[
+        {n:'Hip Thrust', d:'15 reps @ 80 kg', b:'×15', note:null},
+        {n:'Hollow hold', d:'30 sec', b:'30s', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Pigeon pose', d:'2 min/côté', note:null},
+      {n:'Étirement ischios', d:'60 sec/côté', note:null},
+      {n:'Child\'s pose', d:'2 min', note:null},
+    ]},
+    tgts:{fc:'< 145 bpm', zone:'Force', rpe:'8/10', dur:'60–70 min'},
+    note:'SDT PR 140 kg → séries à 87% = 122 kg. Évite le rebond en fin de répé — l\'extension explosive du genou sollicite indirectement le tendon. Bénéfice direct sur le Sled Pull Hyrox.'
+  },
+  {
+    id:'fb3', name:'Leg Pump Condo', sub:'Jambes haltères & body-weight sans barre',
+    loc:['condo'], tendon:'low', diff:2,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Tapis de course marche incliné', d:'5 min @ inclinaison 3%', note:'⚠️ Marche uniquement'},
+      {n:'Hip circles + leg swings', d:'2 min', note:null},
+    ]},
+    blocks:[
+      { lbl:'CIRCUIT × 4 rounds — repos 90 sec', rest:'90 sec', exs:[
+        {n:'Goblet Squat', d:'15 reps @ 23 kg', b:'×15', note:null},
+        {n:'Reverse Lunge haltères', d:'10/côté @ 2×16 kg', b:'×10', note:'⚠️ Fente arrière = moins de pression Achille'},
+        {n:'Hip Thrust au sol', d:'20 reps (haltère sur ventre)', b:'×20', note:null},
+        {n:'Step-up chaise haute', d:'10/côté', b:'×10', note:null},
+      ]},
+      { lbl:'FINISHER — 2 rounds · repos 60 sec', rest:'60 sec', exs:[
+        {n:'Wall sit', d:'60 sec', b:'60s', note:null},
+        {n:'Pont fessier pulsé', d:'30 reps', b:'×30', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'7 min', exs:[
+      {n:'Hip flexor + quad stretch', d:'2 min/côté', note:null},
+      {n:'Mollet léger mur', d:'45 sec/côté', note:'⚠️ Achille droit minimal'},
+    ]},
+    tgts:{fc:'< 140 bpm', zone:'Z1–2', rpe:'6–7/10', dur:'45–55 min'},
+    note:'Session jambes efficace sans barre. Les reverse lunges (fentes arrière) sont préférables aux avant pour préserver le tendon Achille. Idéal pour un matin de semaine.'
+  },
+],
+
+'cardio': [
+  {
+    id:'c1', name:'Assault Bike Hell', sub:'Intervals intensifs — VO2max & puissance',
+    loc:['gym','condo'], tendon:'low', diff:4,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Assault Bike facile', d:'5 min @ 60 rpm résistance légère', note:null},
+      {n:'Montée progressive', d:'3×15 sec accélération', note:null},
+    ]},
+    blocks:[
+      { lbl:'TABATA — 8 rounds (4 min)', rest:'10 sec récup intégrée', exs:[
+        {n:'Assault Bike sprint', d:'20 sec effort MAX → 10 sec récup', b:'8×20s', note:null},
+      ]},
+      { lbl:'REPOS 3 MIN — puis INTERVALS LONGS · 5 rounds', rest:'20 sec récup', exs:[
+        {n:'Assault Bike @ 90%', d:'40 sec effort → 20 sec récup', b:'5×40s', note:null},
+      ]},
+      { lbl:'RETOUR AU CALME', rest:null, exs:[
+        {n:'Pédalage très léger', d:'5 min', b:'5 min', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'5 min', exs:[
+      {n:'Marche ou vélo récup', d:'3 min', note:null},
+      {n:'Étirements hip flexors', d:'2 min', note:null},
+    ]},
+    tgts:{fc:'155–168 bpm', zone:'Zone 4–5', rpe:'9/10 sprints', dur:'30–40 min'},
+    note:'<strong>Séance tendon favorable</strong> — aucun impact. Parfaite si Achille sensible. Assault Bike = cardio maximal sans pression tendineuse. Court mais extrêmement efficace en cardiovasculaire.'
+  },
+  {
+    id:'c2', name:'Rower Intervals', sub:'Rowing — puissance aérobie & force dos',
+    loc:['gym','condo'], tendon:'low', diff:3,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Rameur léger', d:'5 min @ 18–20 spm, FC <130', note:null},
+      {n:'Mobilisation dos + épaules', d:'3 min', note:null},
+    ]},
+    blocks:[
+      { lbl:'PYRAMIDE ROWER — repos 2 min entre efforts', rest:'2 min', exs:[
+        {n:'500m @ effort fort', d:'~2:00/500m', b:'500m', note:null},
+        {n:'400m @ effort très fort', d:'~1:55/500m', b:'400m', note:null},
+        {n:'300m sprint', d:'~1:50/500m', b:'300m', note:null},
+        {n:'200m max', d:'Effort maximal · repos 3 min', b:'200m', note:null},
+        {n:'300m', d:'Redescente pyramide', b:'300m', note:null},
+        {n:'400m', d:null, b:'400m', note:null},
+        {n:'500m', d:'Retour au calme sur ramer', b:'500m', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Rameur très léger', d:'5 min', note:null},
+      {n:'Étirements dos + épaules', d:'3 min', note:null},
+    ]},
+    tgts:{fc:'148–165 bpm', zone:'Zone 3–4', rpe:'7–9/10', dur:'35–50 min'},
+    note:'Double bénéfice : cardio Ironman + force dos pour le Sled Pull Hyrox. Technique rameur : poussée jambes 60%, ouverture dos 30%, bras 10%.'
+  },
+  {
+    id:'c3', name:'Triathlon Cardio', sub:'Bike + Rower + Ski — circuit puissance no-impact',
+    loc:['gym','condo'], tendon:'low', diff:4,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Rotation machines', d:'2 min Bike + 2 min Rower + 2 min Ski léger', note:null},
+      {n:'Élévations genoux', d:'1 min', note:null},
+    ]},
+    blocks:[
+      { lbl:'TRIATHLON CARDIO — 3 rounds · repos 90 sec', rest:'90 sec entre rounds', exs:[
+        {n:'Assault Bike', d:'3 min @ 85% effort (>70 rpm)', b:'3 min', note:null},
+        {n:'Rameur', d:'3 min @ 22–24 spm, effort 85%', b:'3 min', note:null},
+        {n:'SkiErg (ou rameur bras seulement)', d:'2 min effort fort', b:'2 min', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Vélo léger récupération', d:'5 min FC descente', note:null},
+      {n:'Respiration + étirements légers', d:'3 min', note:null},
+    ]},
+    tgts:{fc:'150–165 bpm', zone:'Zone 3–4', rpe:'7–8/10', dur:'40–50 min'},
+    note:'Circuit cardio 100% sans impact — parfait entre deux séances running. Triple sollicitation des machines Hyrox (SkiErg, Bike, Rower) en cardio pur.'
+  },
+],
+
+'dos': [
+  {
+    id:'d1', name:'Pull-up Power', sub:'Tractions — force lat & volume',
+    loc:['gym','condo'], tendon:'low', diff:3,
+    warmup:{ dur:'8 min', exs:[
+      {n:'Dead hang', d:'3×30 sec décompression colonne', note:null},
+      {n:'Band pull-apart', d:'3×20', note:null},
+      {n:'Tractions légères négatives', d:'2×5 très lentes', note:null},
+    ]},
+    blocks:[
+      { lbl:'PULL-UP VOLUME — 5 séries · repos 2 min', rest:'2 min', exs:[
+        {n:'Tractions prise large palmes', d:'5×6 lestées ou 5×8 BW', b:'5×6–8', note:null},
+        {n:'Tractions prise neutre', d:'3×8', b:'3×8', note:null},
+        {n:'Tractions supination', d:'3×10', b:'3×10', note:null},
+      ]},
+      { lbl:'ROWING — 3 rounds · repos 90 sec', rest:'90 sec', exs:[
+        {n:'Rowing haltère unilatéral', d:'10/bras @ 23 kg', b:'×10', note:null},
+        {n:'Tirage câble haute poulie', d:'12 reps @ charge modérée', b:'×12', note:null},
+        {n:'Face Pull', d:'15 reps', b:'×15', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'5 min', exs:[
+      {n:'Lat stretch', d:'2 min/côté', note:null},
+      {n:'Mobilité thoracique', d:'3 min', note:null},
+    ]},
+    tgts:{fc:'< 135 bpm', zone:'Force Z1–2', rpe:'7–8/10', dur:'45–55 min'},
+    note:'Si tu fais 8+ tractions facilement → ajoute 5–10 kg de lest. Les 3 prises (large, neutre, supination) ciblent lat, biceps et milieu du dos différemment. Bénéfice direct natation + Sled Pull.'
+  },
+  {
+    id:'d2', name:'Dos Complet', sub:'Tirage lourd + chaîne postérieure',
+    loc:['gym'], tendon:'low', diff:3,
+    warmup:{ dur:'10 min', exs:[
+      {n:'Rameur', d:'5 min @ 20 spm', note:null},
+      {n:'Cat-cow + Superman activation', d:'3 min', note:null},
+    ]},
+    blocks:[
+      { lbl:'TIRAGE LOURD — 4 séries · repos 2 min', rest:'2 min', exs:[
+        {n:'Tirage barre prise large', d:'4×6 @ câble ou machine', b:'4×6', note:null},
+        {n:'Tractions lestées', d:'4×5', b:'4×5', note:null},
+      ]},
+      { lbl:'VOLUME ACCESSOIRES — 3 rounds · repos 75 sec', rest:'75 sec', exs:[
+        {n:'Romanian Deadlift', d:'10 reps @ 90 kg', b:'×10', note:null},
+        {n:'Rowing penché barre', d:'10 reps @ 80 kg', b:'×10', note:null},
+        {n:'Pullover haltère', d:'12 reps @ 23 kg', b:'×12', note:null},
+        {n:'Face Pull câble', d:'20 reps léger', b:'×20', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'8 min', exs:[
+      {n:'Child\'s pose', d:'2 min', note:null},
+      {n:'Lat stretch au rack', d:'2 min/côté', note:null},
+      {n:'Pigeon pose', d:'2 min/côté', note:null},
+    ]},
+    tgts:{fc:'< 135 bpm', zone:'Force', rpe:'7–8/10', dur:'55–65 min'},
+    note:'Session dos = transfert direct vers Hyrox (rowing, sled pull) ET natation Ironman. Prioriser l\'amplitude de mouvement sur chaque exercice — dos étiré, pas juste fléchi.'
+  },
+],
+
+'recovery': [
+  {
+    id:'rec1', name:'Active Recovery', sub:'Circulation légère + mobilité ciblée',
+    loc:['gym','condo'], tendon:'low', diff:1,
+    warmup:{ dur:'—', exs:[
+      {n:'Démarrage immédiat', d:'Pas d\'échauffement nécessaire', note:null},
+    ]},
+    blocks:[
+      { lbl:'CARDIO TRÈS LÉGER — 20 min', rest:null, exs:[
+        {n:'Assault Bike ou Tapis marche', d:'20 min @ FC 100–120 bpm · RPE 3/10', b:'20 min', note:'⚠️ Tapis = marche uniquement, pas de running'},
+      ]},
+      { lbl:'MOBILITÉ CIBLÉE — 15 min', rest:null, exs:[
+        {n:'Hip 90/90', d:'2 min/côté', b:'4 min', note:null},
+        {n:'Pigeon pose', d:'90 sec/côté', b:'3 min', note:null},
+        {n:'Mobilité thoracique rouleau', d:'3 min', b:'3 min', note:null},
+        {n:'Étirement mollet mur', d:'60 sec/côté', b:'2 min', note:'⚠️ Passif uniquement — Achille droit'},
+        {n:'Child\'s pose + lat stretch', d:'3 min', b:'3 min', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'—', exs:[
+      {n:'Fin — la session entière est une récupération', d:null, note:null},
+    ]},
+    tgts:{fc:'95–120 bpm', zone:'Zone 1', rpe:'2–3/10', dur:'35–45 min'},
+    note:'<strong>Priorité aujourd\'hui : récupérer.</strong> Cette séance améliore la récupération en amenant du sang frais dans les muscles sans stress supplémentaire. Bénéfice direct sur le HRV et le score Oura des prochains jours.'
+  },
+  {
+    id:'rec2', name:'Mobility Flow', sub:'Yoga athlète — souplesse & système nerveux',
+    loc:['gym','condo'], tendon:'low', diff:1,
+    warmup:{ dur:'—', exs:[
+      {n:'Début immédiat', d:null, note:null},
+    ]},
+    blocks:[
+      { lbl:'FLOW COMPLET — 30 min', rest:null, exs:[
+        {n:'Respiration diaphragmatique', d:'3 min (4s inspire, 6s expire)', b:'3 min', note:null},
+        {n:'Cat-cow + extension thoracique', d:'3 min', b:'3 min', note:null},
+        {n:'Downward dog → Cobra cycles', d:'5 cycles lents', b:'3 min', note:null},
+        {n:'Hip flexor lunge', d:'2 min/côté', b:'4 min', note:null},
+        {n:'Pigeon pose', d:'2 min/côté', b:'4 min', note:null},
+        {n:'Étirement ischios', d:'90 sec/côté', b:'3 min', note:null},
+        {n:'Épaule + pec stretch mur', d:'90 sec/côté', b:'3 min', note:null},
+        {n:'Savasana (repos actif)', d:'5 min yeux fermés', b:'5 min', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'—', exs:[{n:'Fin de session', d:null, note:null}]},
+    tgts:{fc:'< 80 bpm', zone:'Zone 0–1', rpe:'1/10', dur:'30–40 min'},
+    note:'Session SNP (parasympathique). Pas d\'effort, pas de chrono. Du temps pour récupérer, étirer et respirer. Si tu fais ça régulièrement, ton Oura va monter.'
+  },
+],
+
+'swim': [
+  {
+    id:'s1', name:'Endurance Base', sub:'Nage continue Zone 2 — fondation Ironman',
+    loc:['gym','condo'], tendon:'low', diff:2,
+    warmup:{ dur:'Dans l\'eau', exs:[
+      {n:'Piscine requise', d:'Première partie = échauffement aquatique', note:null},
+    ]},
+    blocks:[
+      { lbl:'SÉANCE PISCINE — Structure recommandée', rest:null, exs:[
+        {n:'Échauffement crawl très léger', d:'200m @ 2:20+/100m', b:'200m', note:null},
+        {n:'Kick board (jambes seules)', d:'4×25m · repos 20 sec', b:'4×25m', note:null},
+        {n:'Pull buoy (bras seuls)', d:'4×50m · repos 30 sec', b:'4×50m', note:null},
+        {n:'Nage complète continue', d:'Objectif 400–800m sans pause @ 2:00–2:10/100m', b:'400–800m', note:null},
+        {n:'Retour calme', d:'100m dos crawlé ou brasse légère', b:'100m', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'5 min', exs:[
+      {n:'Étirements épaules hors eau', d:'5 min', note:null},
+    ]},
+    tgts:{fc:'120–135 bpm', zone:'Zone 2', rpe:'4–5/10', dur:'40–50 min'},
+    note:'<strong>Objectif Ironman 3,8 km dans ~24 mois.</strong> Actuellement 1:50/100m avec repos fréquents → objectif court terme : 500m continu @ 2:05/100m. Priorité : endurance avant vitesse.'
+  },
+  {
+    id:'s2', name:'Technique & Intervals', sub:'Drills spécifiques + intervals courts',
+    loc:['gym','condo'], tendon:'low', diff:2,
+    warmup:{ dur:'Dans l\'eau', exs:[
+      {n:'Piscine requise', d:'200m crawl libre, focus respiration', note:null},
+    ]},
+    blocks:[
+      { lbl:'DRILLS TECHNIQUE — 20 min', rest:null, exs:[
+        {n:'Catch-up drill', d:'4×25m · repos 20 sec', b:'4×25m', note:'Focus : extension bras complète avant de reprendre'},
+        {n:'Fingertip drag', d:'4×25m · repos 20 sec', b:'4×25m', note:'Focus : cycle de bras haut'},
+        {n:'Sighting (tête haute)', d:'2×25m', b:'2×25m', note:'Utile en eau libre — Ironman'},
+      ]},
+      { lbl:'INTERVALS — 6×50m · repos 45 sec', rest:'45 sec', exs:[
+        {n:'50m @ effort 80%', d:'Objectif : 55–58 sec/50m', b:'×6', note:'Technique même à haute intensité'},
+      ]},
+      { lbl:'RETOUR CALME', rest:null, exs:[
+        {n:'200m nage libre très lente', d:'Récupération active', b:'200m', note:null},
+      ]},
+    ],
+    cooldown:{ dur:'5 min', exs:[
+      {n:'Mobilité épaules hors eau', d:'5 min', note:null},
+    ]},
+    tgts:{fc:'125–148 bpm', zone:'Z2–Z3', rpe:'4–6/10', dur:'45–55 min'},
+    note:'À ce stade de progression, chaque drill vaut plus que des kilomètres non travaillés. Sighting = entraînement indispensable pour l\'Ironman en eau libre.'
+  },
+],
+
+};
+
+// ═══════════════════════════════════════════════
+// TENDON CONFIG
+// ═══════════════════════════════════════════════
+const TC = {
+  low:    { cls:'low',    icon:'🟢', title:'Risque tendineux : FAIBLE',   msg:'Pas de contrainte majeure sur le tendon Achille pour cette séance.' },
+  medium: { cls:'medium', icon:'🟡', title:'Risque tendineux : MODÉRÉ',   msg:'Surveille le tendon Achille droit. Échauffement complet obligatoire. Stop si douleur >3/10.' },
+  high:   { cls:'high',   icon:'🔴', title:'Risque tendineux : ÉLEVÉ',    msg:'Séance à impact. Échauffement long impératif. Ne pas faire si douleur existante. Glace post-séance si besoin.' },
+};
+
+// ═══════════════════════════════════════════════
+// INIT — build category cards
+// ═══════════════════════════════════════════════
+(function init() {
+  const g = document.getElementById('catGrid');
+  CATS.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'cat-card';
+    el.id = 'cat-' + c.id;
+    el.style.setProperty('--cat-color', c.color);
+    el.innerHTML = `<div class="ci">${c.icon}</div><div class="cn">${c.name}</div><div class="cs">${c.sub}</div>${c.gymOnly ? '<div class="cgym">🏋️ Salle requise</div>' : ''}`;
+    el.onclick = () => selectCat(c.id, el, c.gymOnly);
+    g.appendChild(el);
+  });
+})();
+
+// ═══════════════════════════════════════════════
+// OURA
+// ═══════════════════════════════════════════════
+function updateOura(v) {
+  S.oura = +v;
+  document.getElementById('ouraVal').textContent = v;
+  const st = document.getElementById('ouraStatus');
+  if (v >= 80) { st.textContent = '✅ Séance normale'; st.className = 'oura-status good'; }
+  else if (v >= 65) { st.textContent = '⚠️ Volume −15%'; st.className = 'oura-status medium'; }
+  else { st.textContent = '🔴 Récupération active'; st.className = 'oura-status bad'; }
+}
+
+// ═══════════════════════════════════════════════
+// SELECTIONS
+// ═══════════════════════════════════════════════
+function selectCat(id, el, gymOnly) {
+  S.cat = id;
+  document.querySelectorAll('.cat-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  if (gymOnly) selectLoc('gym');
+  checkBtn();
+}
+function selectLoc(loc) {
+  S.loc = loc;
+  document.querySelectorAll('.options-row .option-btn[id^="loc-"]').forEach(b => b.classList.remove('selected'));
+  const el = document.getElementById('loc-' + loc);
+  if (el) el.classList.add('selected');
+  checkBtn();
+}
+function selectDur(dur) {
+  S.dur = dur;
+  document.querySelectorAll('.options-row .option-btn[id^="dur-"]').forEach(b => b.classList.remove('selected'));
+  document.getElementById('dur-' + dur).classList.add('selected');
+  checkBtn();
+}
+function checkBtn() {
+  const btn = document.getElementById('genBtn');
+  if (S.cat && S.loc && S.dur) btn.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════
+// GENERATE
+// ═══════════════════════════════════════════════
+function generate() {
+  let pool = (DB[S.cat] || []).filter(w => w.loc.includes(S.loc));
+  if (!pool.length) pool = DB[S.cat] || [];
+  const fresh = pool.filter(w => w.id !== S.lastId);
+  const pick = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))];
+  if (!pick) return;
+  S.lastId = pick.id;
+  renderWOD(pick);
+  setTimeout(() => document.getElementById('wodWrap').scrollIntoView({ behavior:'smooth' }), 100);
+}
+
+// ═══════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════
+function renderWOD(w) {
+  const wrap = document.getElementById('wodWrap');
+  wrap.classList.add('show');
+  const cat = CATS.find(c => c.id === S.cat);
+  const tc = TC[w.tendon];
+
+  // Oura adjustment
+  let ouraHtml = '';
+  if (S.oura < 65)
+    ouraHtml = `<div class="oura-adj">🔴 <strong>Score Oura ${S.oura} — récupération recommandée.</strong> Si tu fais quand même cette séance, réduis le volume de 25% et stoppe si c'est trop difficile.</div>`;
+  else if (S.oura < 80)
+    ouraHtml = `<div class="oura-adj">⚠️ <strong>Score Oura ${S.oura}.</strong> Réduis le volume et/ou l'intensité de 15–20%. Écoute ton corps.</div>`;
+
+  // Difficulty dots
+  let dots = '';
+  for (let i = 1; i <= 5; i++) dots += `<div class="dot${i <= w.diff ? ' on' : ''}"></div>`;
+
+  // Location label
+  const locLabel = (w.loc.includes('condo') && w.loc.includes('gym')) ? 'Condo ou Salle' : w.loc[0] === 'gym' ? 'Salle' : 'Condo';
+
+  // Blocks HTML
+  const blocksHtml = w.blocks.map(bl => `
+    <div class="section">
+      <div class="sec-head"><span class="sec-icon">🔥</span><span class="sec-title">${bl.lbl}</span></div>
+      ${bl.rest ? `<div class="rest-note">↻ Repos : ${bl.rest}</div>` : ''}
+      <div class="ex-list">${bl.exs.map(e => exHtml(e)).join('')}</div>
+    </div>
+  `).join('');
+
+  wrap.innerHTML = `
+    <div class="wod-head">
+      <div class="wod-name">${cat.icon} ${w.name}</div>
+      <div class="wod-sub">${w.sub}</div>
+      <div class="diff-dots">${dots}</div>
+      <div class="wod-meta">
+        <div class="mtag"><strong>⏱</strong> ${w.tgts.dur}</div>
+        <div class="mtag"><strong>❤️</strong> ${w.tgts.fc}</div>
+        <div class="mtag"><strong>💪</strong> RPE ${w.tgts.rpe}</div>
+        <div class="mtag"><strong>📍</strong> ${locLabel}</div>
+      </div>
+    </div>
+    ${ouraHtml}
+    <div class="tendon-alert ${tc.cls}">
+      <div class="alert-title">${tc.icon} ${tc.title}</div>
+      ${tc.msg}
+    </div>
+    <div class="section">
+      <div class="sec-head"><span class="sec-icon">🌡️</span><span class="sec-title">Échauffement</span><span class="sec-dur">${w.warmup.dur}</span></div>
+      <div class="ex-list">${w.warmup.exs.map(e => exHtml(e)).join('')}</div>
+    </div>
+    ${blocksHtml}
+    <div class="section">
+      <div class="sec-head"><span class="sec-icon">❄️</span><span class="sec-title">Retour au calme</span><span class="sec-dur">${w.cooldown.dur}</span></div>
+      <div class="ex-list">${w.cooldown.exs.map(e => exHtml(e)).join('')}</div>
+    </div>
+    <div class="section">
+      <div class="sec-head"><span class="sec-icon">🎯</span><span class="sec-title">Objectifs de séance</span></div>
+      <div class="targets-grid">
+        <div class="tgt"><div class="tgt-lbl">Fréquence cardiaque</div><div class="tgt-val fc">${w.tgts.fc}</div></div>
+        <div class="tgt"><div class="tgt-lbl">Effort perçu</div><div class="tgt-val rpe">RPE ${w.tgts.rpe}</div></div>
+        <div class="tgt"><div class="tgt-lbl">Zone</div><div class="tgt-val zone">${w.tgts.zone}</div></div>
+        <div class="tgt"><div class="tgt-lbl">Durée totale</div><div class="tgt-val dur">${w.tgts.dur}</div></div>
+      </div>
+      <div class="coach-note">💬 <strong>Note coach :</strong> ${w.note}</div>
+    </div>
+    <div class="action-row">
+      <button class="btn-sec" onclick="reset()">← Recommencer</button>
+      <button class="btn-pri" onclick="generate()">🔄 Autre WOD</button>
+    </div>
+  `;
+}
+
+function exHtml(e) {
+  return `<div class="ex-item">
+    <div class="ex-body">
+      <div class="ex-name">${e.n}</div>
+      ${e.d ? `<div class="ex-detail">${e.d}</div>` : ''}
+      ${e.note ? `<div class="ex-note">${e.note}</div>` : ''}
+    </div>
+    ${e.b ? `<div class="ex-badge">${e.b}</div>` : ''}
+  </div>`;
+}
+
+function reset() {
+  S.cat = null; S.loc = null; S.dur = null;
+  document.querySelectorAll('.cat-card, .option-btn').forEach(el => el.classList.remove('selected'));
+  document.getElementById('genBtn').classList.remove('active');
+  document.getElementById('wodWrap').classList.remove('show');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
